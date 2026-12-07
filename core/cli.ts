@@ -881,7 +881,7 @@ function* checkPipeline(t: Target, o: Opts): Pipeline<RuleOut[]> {
         : sys ? proveInEnv(x, l, o.ms, proven as Law[], {...ctx, sys, entry: name}) : prove(x, l, o.ms, proven, {...ctx, entry: name, ...(from ? {from, inductive, together: stated.filter(m => twice(m).length === 1 && kindOf(m) === 'law' && inductive!.has(m.name))} : siblings ? {siblings} : {})})
     }
     r.laws = outsOf
-    r.assumptions = ruleOutAssumptions(r, {machine: x.rule.machine, ...(from ? {from} : {})})
+    r.assumptions = ruleOutAssumptions(r, {machine: x.rule?.machine, ...(from ? {from} : {})})
     if (o.security) {
       // Deliberately separate from accepted policy and from heuristic proposals that hide broken guesses.
       // Do not pass previously proven candidates as hypotheses; use the same environment/replay as stated laws.
