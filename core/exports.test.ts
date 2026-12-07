@@ -209,6 +209,22 @@ test('lift: product subpath ships its data-only generator and axiom audit', asyn
   for (const name of ['lift', 'emitGenericLift', 'auditLiftLog']) expect(typeof mod[name]).toBe('function')
 })
 
+test('lean-handoff & assumption ledger: public subpaths ship pure emitters, verifier, and ledger builders', async () => {
+  const e = pkg.exports['./lean-handoff']!
+  expect(e.types).toBe('./dist/lean-kernel/handoff.d.ts')
+  expect(build.files).toContain('lean-kernel/handoff.ts')
+  const handoff = await import(built ? `${pkg.name}/lean-handoff` : `${root}lean-kernel/handoff.ts`) as Record<string, unknown>
+  for (const name of ['verifyFactProof', 'emitFactObligation', 'auditHandoffAxioms', 'specSha256', 'stripHandoffImports']) {
+    expect(typeof handoff[name]).toBe('function')
+  }
+  const lean = await import(built ? `${pkg.name}/lean` : `${root}lean-kernel/emit.ts`) as Record<string, unknown>
+  for (const name of ['emitFactObligation', 'auditHandoffAxioms', 'stripHandoffImports', 'machineAssumptions', 'ruleOutAssumptions']) {
+    expect(typeof lean[name]).toBe('function')
+  }
+  const rootMod = await import(built ? pkg.name : `${root}core/dsl.ts`) as Record<string, unknown>
+  for (const name of ['machineAssumptions', 'ruleOutAssumptions']) expect(typeof rootMod[name]).toBe('function')
+})
+
 test('gdp-wired-cli: gdp-wired\'s CLI with TypeScript beside it, at gdp-wired\'s own version (they release together)', async () => {
   const cli = JSON.parse(readFileSync(`${root}packages/cli/package.json`, 'utf8')) as {name: string, version: string, bin: Record<string, string>, dependencies: Record<string, string>}
   expect(cli.name).toBe('gdp-wired-cli')

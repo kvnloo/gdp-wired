@@ -22,11 +22,12 @@ printf '{"name":"smoke","private":true,"type":"module"}\n' > package.json
 npm install --no-audit --no-fund --silent "$tarball" "typescript@$(node -p "require('$root/package.json').devDependencies.typescript")" \
   "@gdp-ts/core@$(node -p "require('$root/package.json').devDependencies['@gdp-ts/core']")"
 cat > smoke.mjs <<'JS'
-import {decimal, everyKey, min, minimizeRun, nat, proveRule, recur, rule, variant, when} from 'gdp-wired'
+import {decimal, everyKey, fn, forall, machineAssumptions, min, minimizeRun, nat, proveRule, recur, rule, variant, when} from 'gdp-wired'
 import {conformTrace} from 'gdp-wired/trace'
 import {interpret} from 'gdp-wired/machine'
 import {minimizeRunDetailed} from 'gdp-wired/minimize'
-import {leanProject, toLean} from 'gdp-wired/lean'
+import {emitFactObligation, leanProject, toLean} from 'gdp-wired/lean'
+import {specSha256, verifyFactProof} from 'gdp-wired/lean-handoff'
 import {lift} from 'gdp-wired/lift'
 if (typeof lift !== 'function') throw new Error('gdp-wired/lift: missing product entry point')
 const budget = rule('budget').params({b: nat, m: nat}).inputs({c: nat}).state({s: 0})
@@ -127,7 +128,15 @@ if (eth.decode(ethSt).left !== '9.999999999999999999') throw new Error(`decimal(
 const browserCore = await import('gdp-wired/browser')
 const workerCore = await import('gdp-wired/worker')
 const asyncVerdict = await workerCore.proveMachineAsync(budget, [budget.law('within', ({s, b, m}) => s.atMost(b.plus(m)))])
-if (!asyncVerdict.proven || !asyncVerdict.checked || typeof browserCore.rule !== 'function') throw new Error('gdp-wired/browser or /worker failed')
+if (!asyncVerdict.proven || !asyncVerdict.checked || typeof browserCore.rule !== 'function' || typeof browserCore.machineAssumptions !== 'function') throw new Error('gdp-wired/browser or /worker failed')
+const ledger = machineAssumptions(budget.machine, {lean: {mode: 'decide +kernel', leanchecker: true}})
+if (ledger.schema !== 'gdp-wired/assumptions/v1' || !ledger.noHiddenHypotheses) throw new Error(`machineAssumptions: ${JSON.stringify(ledger)}`)
+const sq = fn(1, (x) => x * x, {lean: 'sq', facts: f => ({'sq(x) >= x': forall(x => f(x).atLeast(x))})})
+const sqRule = rule('sq').inputs({x: nat}).state({s: 0}).fns({sq}).step(({x, sq}) => ({s: sq(x)}))
+const handoffBundle = emitFactObligation('sq', sqRule.machine, {defs: 'def sq (x : Nat) : Nat := x * x'})
+if (!handoffBundle.specLean.includes('GdpHandoffSpec') || !/^[a-f0-9]{64}$/.test(specSha256(handoffBundle))) throw new Error('gdp-wired/lean-handoff: invalid bundle')
+const refusedEmpty = await verifyFactProof('sq', sqRule.machine, ' ', {defs: 'def sq (x : Nat) : Nat := x * x'})
+if (refusedEmpty.kind !== 'refused' || refusedEmpty.reason !== 'proof') throw new Error(`gdp-wired/lean-handoff: expected refusal, got ${JSON.stringify(refusedEmpty)}`)
 console.log(`node ${process.version}: proven, kernel accepts; compiled spend 110; Lean project of ${Object.keys(project).length} files; a gate minted once; a recurrence's lemma used`)
 JS
 node smoke.mjs
@@ -172,11 +181,12 @@ npx --no-install gdp-wired check wallet2.ts --no-propose > cli.log || code=$?
 grep -q 'broken   a credit adds one more' cli.log || { cat cli.log; exit 1; }
 echo "gdp-wired check: a proven law exits 0, a broken one 1"
 cat > consumer.ts <<'TS'
-import {bool, decimal, forall, fun, minimizeRun, minimizeRunDetailed, type MinimizeOptions, type Minimized, nat, proveRule, proveSteps, record, recur, rule, variant, type Verdict, yes} from 'gdp-wired'
+import {bool, decimal, forall, fun, machineAssumptions, type AssumptionLedger, minimizeRun, minimizeRunDetailed, type MinimizeOptions, type Minimized, nat, proveRule, proveSteps, record, recur, rule, variant, type Verdict, yes} from 'gdp-wired'
 import {minimizeRun as minimizeSubpath} from 'gdp-wired/minimize'
 import type {Machine} from 'gdp-wired/machine'
 import {check} from 'gdp-wired/kernel'
-import {type LeanItem, toLean} from 'gdp-wired/lean'
+import {type FactObligationBundle, type LeanItem, emitFactObligation, toLean} from 'gdp-wired/lean'
+import {type FactHandoffVerdict, specSha256, verifyFactProof} from 'gdp-wired/lean-handoff'
 import {lift, type LiftManifest} from 'gdp-wired/lift'
 const liftAPI: (capsule: string, source: string, out: string) => LiftManifest = lift
 import {product} from 'gdp-wired/compose'
@@ -222,7 +232,11 @@ const traceCheck: TraceResult = conformTrace(caps, JSON.stringify({params: {d: 2
 const traceMsg: string = formatTraceResult(traceCheck)
 const parsedTrace = parseTraceJsonl(JSON.stringify({input: {day: 0}}))
 const xstateEffects = enqueueAction(ifAction(() => yes, [assignAction(() => ({})), raiseAction('GO')]))
-export {v, s, m, check, text, mint, ok, steps, effectRead, service, pyRead, goRead, liftAPI, minimizeRun, minimizeSubpath, minDetail, capsLogic, capsEvents, capsKey, traceCheck, traceMsg, parsedTrace, xstateEffects, tlaSpec, d18Out, evHook, workerClient, proveMachineAsync, proveBrowserRule}
+const assumptionLedger: AssumptionLedger = machineAssumptions(m)
+const handoffFn: (id: string, m: Machine) => FactObligationBundle = emitFactObligation
+const handoffCheck: (id: string, m: Machine, proof: string) => Promise<FactHandoffVerdict> = verifyFactProof
+const handoffHash: (b: FactObligationBundle) => string = specSha256
+export {v, s, m, check, text, mint, ok, steps, effectRead, service, pyRead, goRead, liftAPI, minimizeRun, minimizeSubpath, minDetail, capsLogic, capsEvents, capsKey, traceCheck, traceMsg, parsedTrace, xstateEffects, tlaSpec, d18Out, evHook, workerClient, proveMachineAsync, proveBrowserRule, assumptionLedger, handoffFn, handoffCheck, handoffHash}
 TS
 printf '{"compilerOptions":{"strict":true,"noEmit":true,"module":"nodenext","moduleResolution":"nodenext","target":"es2022","lib":["es2022"],"types":[],"skipLibCheck":false},"files":["consumer.ts"]}\n' > tsconfig.json
 npx tsc -p tsconfig.json

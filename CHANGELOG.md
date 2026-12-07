@@ -3,6 +3,55 @@
 What changed since the first public release, 0.6.0 (2026-10-18). Times are measured on Modal (2 vCPU per job unless
 noted), each with the command that reproduces it.
 
+## 0.66.0
+
+### Added
+
+- **Statement-pinned agentic Lean handoff (`lean-kernel/handoff-spec.ts`, `lean-kernel/handoff.ts`, `gdp-wired/lean-handoff`,
+  `lean-kernel/emit.ts`, `lean-kernel/handoff.test.ts`, `lean-kernel/handoff-gate.ts`):**
+  - Pure `emitFactObligation` / `auditHandoffAxioms` / `stripHandoffImports` (exported on `gdp-wired/lean`) emit
+    deterministic `GdpHandoffSpec` propositions with canonical bound key names, an exact `MLaw.Holds` / `holdsOver`
+    semantic bridge, a writable `Proof.lean` stub, and a fixed `Verifier.lean` tail.
+  - Node verifier `verifyFactProof` / `specSha256` (exported on `gdp-wired/lean-handoff`) always regenerates `Spec.lean`
+    from the canonical `Machine` AST, compiles `Proof.lean` in isolation so proof stdout cannot spoof axiom reports,
+    checks type-level statement equality against `GdpHandoffSpec.*`, audits `pp.fullNames` standard axioms (`propext`,
+    `Classical.choice`, `Quot.sound` only; zero `sorry`/`admit`/`native_decide`), and replays `Verifier.olean` through
+    Lean 4.34.0's bundled `leanchecker --fresh`.
+  - `toLean` accepts optional `lean.factsProof` to embed verified custom `.fns` proofs directly into `${id}_facts_hold`
+    / `${id}_pfacts_hold` (checked by `#print axioms`), while keeping `lean-kernel/` on Lean 4.34.0 core with zero
+    Mathlib dependencies.
+- **Native `leanchecker --fresh` replay (`lean-kernel/lean-aggregate/exact.ts`, `lean-kernel/lean-aggregate/release-gate.ts`,
+  `supercomputer/suite.json`, `scripts/lean-gate/paranoid.sh`):**
+  - `proveLeanAggregate` compiles `Aggregate.olean`, records additive `oleanSha256` and `leanchecker: true` fields on
+    `AggregateLeanReceipt` (`schema: 'gdp-wired/lean-aggregate/v1'`), and replays `Aggregate.olean` through the pinned
+    Lean 4.34.0 toolchain's `leanchecker --fresh`.
+  - `lean-package-0` in `supercomputer/suite.json` runs `lake env leanchecker --fresh Proofs` after `lake build` and
+    `scripts/lean-gate/gate.ts`, and `scripts/lean-gate/paranoid.sh` adds an opt-in independent replay script
+    (`leanchecker --fresh` plus optional `con-leche` / `con-ron` if installed).
+- **Machine-readable assumption ledger (`core/assumptions.ts`, `core/assumptions.test.ts`, `core/dsl.ts`, `core/cli.ts`,
+  `lean-kernel/emit.ts`):**
+  - Pure, zero-Node-dependency `machineAssumptions` and `ruleOutAssumptions` (`schema: 'gdp-wired/assumptions/v1'`,
+    exported from `gdp-wired`, `gdp-wired/lean`, and `gdp-wired/browser`) report reachability mode (`from-start` +
+    inferred `assumes` vs `from-any`), unproved `.fns` facts vs discharged built-in/Lean functions, `gdp: env` tags,
+    translation boundary (`native-dsl` / `sampled` / `exhaustive` / `unchecked` / `error`), and Lean replay posture.
+  - Attached to CLI `RuleOut` (`--json`) and optionally bundled as `assumptions.json` in `leanProject(..., {assumptions})`.
+- **1-key maps, 1-step `stepLaws`, assumption ledgers, and escalation hints in `gdp-wired-agent-consult`
+  (`core/agent-consult/protocol.ts`, `core/agent-consult/service.ts`, `core/agent-consult/session.ts`,
+  `docs/agent-consult.md`, `examples/agent-consult-map.json`):**
+  - Backwards-compatible v1.1 data-only AST extension adding 0..4 1-key maps (`maps`, `get`, point `{key,value}` and
+    broadcast `{each,value}` updates, `forall` invariants) and optional 1-step `stepLaws` (`when?`, `then` with primed
+    state/maps) across `prove`, `why_not`, `suggest`, and `check_change`.
+  - Clean JSON map snapshots in `why_not` traces, per-subject `gdp-wired/assumptions/v1` ledgers, `quietly()` around
+    counted `proveStepLaws` calls, and structured `escalation` hints (`why_not` / `suggest` / `lean-aggregate` /
+    `lean-handoff`) when automatic proofs do not close.
+
+### Changed
+
+- **Positioning, roadmap, and Lean handoff docs (`docs/comparison.md`, `research/ROADMAP.md`,
+  `skills/gdp-wired/references/lean-handoff.md`, `skills/gdp-wired/references/where-it-fits.md`):**
+  - Added side-by-side comparison against LLM Lean/Rocq proof agents (inner-loop latency, real minimized counterexamples,
+    zero-LLM CI determinism, and statement faithfulness) and updated roadmap priorities accordingly.
+
 ## 0.65.2
 
 ### Fixed
