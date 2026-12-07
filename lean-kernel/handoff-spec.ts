@@ -9,7 +9,7 @@
 //   - `Verifier.lean` imports both `Spec` and `Proof`, type-checks each proof
 //     against `GdpHandoffSpec.*`, prints fully-qualified axioms, and is replayed
 //     through `leanchecker --fresh`.
-import {directOf, walk, type C, type E, type Law, type Machine} from '../core/machine.ts'
+import {directOf, walk, type C, type Law, type Machine} from '../core/machine.ts'
 import {answers, standard} from './axiom-audit.ts'
 import {leanSurface, leanTerms} from './lean-terms.ts'
 
@@ -261,8 +261,8 @@ export function emitFactObligation(id: string, machine: Machine, opts: FactHando
     const branches = singleFacts.map(({fact, item}) => {
       const intro = fact.forall ? 'intro v; ' : ''
       const args = callArgs(item)
-      const cite = args ? `hf${item.index} ${args}` : `hf${item.index}`
-      return `  · simp only [MLaw.Holds]; ${intro}exact (evalC_iff _ _ _).mpr (by simpa [${simpSet}] using ${cite})`
+      const cite = args ? `hplain ${args}` : 'hplain'
+      return `  · simp only [MLaw.Holds]; ${intro}have hplain := hf${item.index}; unfold ${item.propName} at hplain; exact (evalC_iff _ _ _).mpr (by simpa [${simpSet}] using ${cite})`
     }).join('\n')
     const cases = `rcases hl with ${singleFacts.map(() => 'rfl').join(' | ')}`
     bridgeBlocks.push(`def ${id}_handoff_facts : List MLaw := ${listLit}
@@ -287,8 +287,8 @@ ${branches}`)
     const branches = multiFacts.map(({fact, item}) => {
       const ws = fact.keys!.map((_, kIdx) => `w${kIdx + 1}`).join(' ')
       const args = callArgs(item)
-      const cite = args ? `hf${item.index} ${args}` : `hf${item.index}`
-      return `  · simp only [holdsOver]; intro ${ws}; simp only [MLaw.Holds]; intro v; exact (evalC_iff _ _ _).mpr (by simpa [${simpSet}] using ${cite})`
+      const cite = args ? `hplain ${args}` : 'hplain'
+      return `  · simp only [holdsOver]; intro ${ws}; simp only [MLaw.Holds]; intro v; have hplain := hf${item.index}; unfold ${item.propName} at hplain; exact (evalC_iff _ _ _).mpr (by simpa [${simpSet}] using ${cite})`
     }).join('\n')
     const cases = `rcases hp with ${multiFacts.map(() => 'rfl').join(' | ')}`
     bridgeBlocks.push(`def ${id}_handoff_pfacts : List (MLaw × List Nat) := ${listLit}

@@ -141,6 +141,6 @@ theorem handshakes_fact_2 : GdpHandoffSpec.handshakes_fact_2_prop := by
   const file = toLean([{id: 'handshakes', machine: r.machine, laws: [eq], lean: {defs, factsProof: proof}}])
   expect(file).toContain('namespace GdpHandoffSpec')
   expect(file).toContain('theorem handshakes_fact_2 : GdpHandoffSpec.handshakes_fact_2_prop')
-  expect(file).toContain('using handshakes_fact_2 v')
+  expect(file).toContain('have hplain := handshakes_fact_2; unfold GdpHandoffSpec.handshakes_fact_2_prop at hplain')
   expect(file).toContain('#print axioms handshakes_facts_hold')
 })

@@ -2366,8 +2366,8 @@ function factsProof(id: string, m: Machine, maps: string[], vars: string[], simp
     if (discharged) {
       const paramArgs = discharged.params.map(p => `(${rho} ${vars.indexOf(p)})`)
       const allArgs = [...paramArgs, ...arg].join(' ')
-      const citeH = allArgs ? `${discharged.theoremName} ${allArgs}` : discharged.theoremName
-      return `${intro}simp only [MLaw.Holds]; ${fact.forall ? 'intro v; ' : ''}exact (evalC_iff _ _ _).mpr (by simpa [${['holdsC', 'evalE', 'evalC_iff', 'upd', ...hs].join(', ')}] using ${citeH})`
+      const citeH = allArgs ? `hplain ${allArgs}` : 'hplain'
+      return `${intro}simp only [MLaw.Holds]; ${fact.forall ? 'intro v; ' : ''}have hplain := ${discharged.theoremName}; unfold ${discharged.qualifiedPropName} at hplain; exact (evalC_iff _ _ _).mpr (by simpa [${['holdsC', 'evalE', 'evalC_iff', 'upd', ...hs].join(', ')}] using ${citeH})`
     }
     const owner = recurs.find(([n]) => fact.name.startsWith(`${n}: `)), what = owner ? fact.name.slice(owner[0].length + 2) : ''
     const r = owner?.[1].recur, lean = owner?.[1].lean
