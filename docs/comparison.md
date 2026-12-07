@@ -4,8 +4,8 @@
 
 Three tools for software you can trust, built for different jobs:
 
-- **Lean** is a general proof assistant. Anything you can state in mathematics you can prove there, if you write the
-  proof (with tactics, `omega` and Mathlib to help).
+- **Lean** is a general proof assistant. Anything you can state in mathematics you can prove there, if you (or a proof
+  agent) produce the proof (with tactics, `omega` and Mathlib to help).
 - **Bend** is a programming language whose programs carry their proofs. You write the program and its proofs together,
   and the same source is compiled and run in parallel on CPUs and GPUs.
 - **gdp-wired** is an automatic prover for one kind of claim: laws about stateful rules (budgets, caps, rate limits,
@@ -94,7 +94,7 @@ requests up, is in [`compare/README.md`](../compare/README.md#running-the-rules)
   with laws. You get proofs with no proof files, breaking runs for false laws, and a Lean theorem for each proof.
 - **Bend** when the program itself must be proven and you want to run that exact source, in parallel.
 - **Lean** for the proofs neither of them makes: induction nobody stated, mathematics, and the facts gdp-wired needs
-  about a function you define.
+  about a function you define (discharged by hand or by a Lean proof agent behind a statement-pinned check).
 
 They compose: a gdp-wired rule can call a function defined and proven in Lean, and the Lean export takes its facts as
 the hypothesis they are.
@@ -108,7 +108,8 @@ What gdp-wired leaves to Lean or Bend is one of two things, and neither is a gap
   products of facts and sums of squares give (the kernel takes products and squares the way Lean's `nlinarith` does,
   and the prover tries the goal multiplied by a factor first: `(Σx)² <= n·Σx²` over running samples). No automatic prover
   proves all of these: integer arithmetic with induction, or with products, is undecidable (Hilbert's tenth problem).
-  Write that proof in Lean and give the rule the function with its facts. Where the structure is a recurrence on one
+  Hand that obligation to Lean (written by hand or filled by a proof agent behind a statement-pinned verifier) and give
+  the rule the function with its facts. Where the structure is a recurrence on one
   natural and you can state the lemma, `recur` proves it by induction itself: the lemma is what nobody had to invent.
   Where nobody states it, `discover` looks for it among a few shapes (bounds, linear relations, a closed form of degree
   2 at most, a law between two points) and proves what it finds the same way; a lemma of another shape is still the
@@ -185,6 +186,26 @@ lifecycles around it, which Cedar leaves outside by design. A permission check c
 decision (attributes, choices, strings with patterns) and its laws proven, including two-request laws Cedar's analyses
 don't state; what it can't take is Cedar's hierarchy: an entity graph's transitive `in` is induction, the wall again,
 unless the runtime supplies membership as an input.
+
+## Against LLM Lean and Rocq verification agents
+
+Frontier proof agents (such as AlphaProof Code verifying compiled AArch64 `libsignal` in Lean, Anthropic and Theorem
+verifying compiled RISC-V libraries in Rocq, and agentic Lean provers like LEAP) can now discharge millions of lines of
+machine-checked proofs without a human writing tactics. That shifts the real contrast from *automatic vs hand-written
+proofs* to *fast deterministic symbolic oracle vs expensive agentic proof search*.
+
+| | gdp-wired | LLM Lean / Rocq proof agents |
+| --- | --- | --- |
+| Inner-loop latency & cost | 25–44 ms per rule, zero LLM tokens, deterministic, runs in CI and the browser | Minutes to weeks and heavy compute per pinned revision |
+| When a rule or law is wrong | Refutes it with a real, minimized counterexample run (`why_not`, `minimizeRun`, `everystate`) | Proof search stalls or burns budget before distinguishing a bug from a hard proof |
+| Maintenance on every PR | Re-proves automatically with no proof files to maintain | Multi-million-line proofs drift when application code changes frequently |
+| Statement faithfulness | Front ends checked against the code's own runtime (`drive`, `crossCheck`, `conformTrace`), or the proven rule ships directly | Kernel checks proof validity, not that an AI-translated spec matches the informal intent; requires explicit statement pinning and review |
+| Reach past the decidable wall | Bounded to stateful rules, linear $\mathbb{N}/\mathbb{Z}/\mathbb{Q}$, degree-2 products, and discovered lemmas/invariants | Arbitrary mathematics, deep low-level binary/memory safety, and complex induction |
+
+So they compose too. Coding agents should consult gdp-wired first (`gdp-wired-agent-consult`: `prove`, `why_not`,
+`suggest`, `check_change`) to verify or falsify routine stateful rules in milliseconds without spending tokens on Lean
+proofs, and escalate to a Lean agent only at the wall—under a statement-pinned, axiom-audited verification gate so an
+agent can never silently weaken the theorem or introduce axioms.
 
 ## gdp-wired's scope in detail
 

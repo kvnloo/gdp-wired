@@ -88,7 +88,23 @@ const room = rule('handshakes').inputs({}).state({people: 0, shakes: 0})
 ```
 
 The kernel only ever assumes the facts. A function without a `lean`
-definition has its facts stated as hypotheses of the exported theorems.
+definition has its facts stated as hypotheses of the exported theorems (and flagged as unproved in the assumption ledger).
+
+## Discharging facts with a human or Lean proof agent
+
+Where a function's facts need induction or nonlinear arithmetic past `simp; omega`, hand the obligation off to Lean—either
+by hand or through a Lean proof agent—without trusting the proof author with the theorem statement:
+
+1. **Pin the statement from the rule.** Generate the read-only specification (`Spec.lean`) directly from `rule.machine` and
+   the function's Lean definition, never from hand-edited prose.
+2. **Restrict edits to the proof file.** Let the human or agent fill only `Proof.lean` (proving the exact named target
+   proposition).
+3. **Check type equality, axioms, and replay.** Verify against a freshly regenerated `Spec.lean` via a fixed verifier tail
+   (`set_option pp.fullNames true in #print axioms ...`), permitting only `propext`, `Classical.choice`, and `Quot.sound`
+   (no `sorry`, no `native_decide`, no shadowed axiom names), and replay the `.olean` through `leanchecker --fresh`.
+
+Keep `lean-kernel/` on Lean 4.34.0 core with zero Mathlib dependencies; use external Lean proofs only for claims that
+actually cross the wall.
 
 ## When to hand off instead of forcing it
 

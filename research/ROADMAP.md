@@ -100,24 +100,24 @@ refuted law with a run that reproduces it in the service.
 
 Order books, matching engines, risk limits.
 - **Reached already, likely:** risk and position laws ("exposure never above the cap") have the shape of budgets and
-  quotas, and exact rationals cover decimal prices.
+  quotas, exact rationals cover decimal prices, and `decimal(0..38)` covers high-precision tick rounding (`floorTo`,
+  `ceilTo`, `roundTo`, `half-even`).
 - **Missing:**
-  - fixed-point rounding (a floor at a tick size) and floats where the code uses them;
+  - floats where the code uses them;
   - price-time priority, a law over a sorted structure: ordered collections (heaps, ordered maps), not only keyed maps;
-  - deeper C++ (templates; lock-free code, where the memory model matters).
+  - deeper C++ (templates; lock-free code, where the memory model matters) — **de-prioritized**: compiled-binary
+    Lean/Rocq proof agents (AArch64/RISC-V) are a better fit for low-level memory-model verification than hand-built C++
+    front ends.
 - **Not laws:** some rules, such as best execution, are statistical. They stay out.
 
 ### Safety-critical systems
 
-Avionics, automotive, medical. Mature tools exist (SPARK, Astrée, Frama-C, SCADE).
-- **Where gdp-wired fits:** the discrete supervisory logic: modes, interlocks, alarms.
-- **Where it does not:** continuous control laws (hybrid systems; KeYmaera X's domain).
-- **Missing:**
-  - qualification under DO-178C or ISO 26262: the kernel and the Lean re-check are a start; the readers and the
-    environment model would need qualification evidence of their own;
-  - floats;
-  - hard real time;
-  - embedded C past what the C reader's ub mode covers.
+Avionics, automotive, medical. Mature tools exist (SPARK, Astrée, Frama-C, SCADE), and LLM-driven Lean/Rocq binary
+verifiers (AlphaProof Code on AArch64, Anthropic/Theorem on RISC-V) now target compiled C/Rust machine code directly.
+- **Where gdp-wired fits:** the discrete supervisory logic: modes, interlocks, alarms, checked in milliseconds on every
+  change.
+- **Where it does not (de-prioritized):** continuous control laws (hybrid systems; KeYmaera X's domain), qualification
+  paperwork under DO-178C / ISO 26262, and deep embedded C/C++ binary memory safety past what C Safety already covers.
 
 ### Regulated workflows
 
@@ -150,16 +150,26 @@ object. Reaching it is reader work, ranked there.
 
 ## 6. Order
 
-Closest to what is reached first. Each step ends when its measure holds on main.
+Closest to what is reached first, and highest leverage against LLM Lean/Rocq proof agents (inner-loop stateful rules,
+fast falsification, conformance, and clean escalation at the wall). Each step ends when its measure holds on main.
 
-1. **Protocols to 10/10** (section 2). Measure: 10 of 10, nothing written, 60 s, no protocol-specific code.
-2. **Distributed patterns in apps** (section 3, gaps 1 and 2). Measure: one service's pattern laws decided.
-3. **Regulated workflows:** two-run laws in the library, deadlines, law-to-clause traces. Measure: one open-source
+1. **Verification hygiene & agentic Lean handoff:** `leanchecker --fresh` replay in Lean gates, machine-readable
+   assumption ledgers, and statement-pinned `.fns` obligation discharge so agents can cross the wall without drifting the
+   theorem statement.
+2. **Agent consultation (`gdp-wired-agent-consult`) breadth:** extend the data-only MCP surface beyond scalar naturals
+   (1-key maps, 1-step `stepLaws`, escalation hints) so coding agents consult gdp-wired before dropping into Lean.
+3. **Protocols to 10/10** (section 2). Measure: 10 of 10, nothing written, 60 s, no protocol-specific code.
+4. **Distributed patterns in apps & conformance** (section 3, gaps 1 and 2, plus TLA+/`everystate` trace conformance).
+   Measure: one service's pattern laws decided.
+5. **Regulated workflows:** two-run laws in the library, deadlines, law-to-clause traces. Measure: one open-source
    workflow's privacy and deadline laws decided. Built around the code. The measure is open: eight real targets and
    their 11 laws are stated, all refused by the readers (research/regulated/corpus).
-4. **Smart contracts:** sat/ into the library, re-entrancy as an environment, a reader. Measure: a public contract's
-   ledger laws decided, against a known exploit's refutation.
-5. **Trading:** fixed-point rounding, ordered collections. Measure: an open-source matching engine's priority law.
-6. **Telecom:** liveness over keyed state, clocks. Measure: a SIP transaction state machine's progress law.
-7. **Consensus:** counting. Measure: Paxos with nothing written.
-8. **Safety-critical, last:** qualification is slow and mostly not technical.
+6. **Smart contracts & high-precision finance:** `decimal(0..38)` (landed in 0.65.0), `sat/` into the library,
+   re-entrancy as an environment, a reader. Measure: a public contract's ledger laws decided, against a known exploit's
+   refutation.
+7. **Trading (supervisory & matching logic):** ordered collections for price-time priority (deep C++ / lock-free memory
+   models de-prioritized). Measure: an open-source matching engine's priority law.
+8. **Telecom & Consensus:** liveness over keyed state, clocks, quorum counting. Measure: SIP progress law; Paxos with
+   nothing written.
+9. **De-prioritized — deep C/C++ binary memory safety & DO-178C/ISO 26262 qualification:** leave compiled-binary memory
+   safety to Rocq/Lean binary verifiers and mature static analyzers; keep gdp-wired focused on discrete supervisory logic.

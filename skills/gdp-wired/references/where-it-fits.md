@@ -1,10 +1,11 @@
 # Where it fits
 
-| | gdp-wired | Lean | Bend |
+| | gdp-wired | Lean (human or agent) | Bend |
 |---|---|---|---|
-| What it proves | Laws about stateful rules | Anything you write the proof for | Programs that carry their proofs |
-| Proof you write | None | The proof | The proof, in the program |
-| Budget rule, `s ≤ b + m` | 1 line (`proveRule`), 25 ms | 8 proof lines, 488 ms | 84 proof lines, 137 ms |
+| What it proves | Laws about stateful rules | Anything with a checked Lean proof | Programs that carry their proofs |
+| Proof you write | None | Hand proof, or agent proof behind a statement/axiom gate | The proof, in the program |
+| Budget rule, `s ≤ b + m` | 1 line (`proveRule`), 25 ms | 8 proof lines, 488 ms (plus agent compute if synthesized) | 84 proof lines, 137 ms |
+| False law / bug | Real minimized counterexample run | Proof fails to close (no run unless paired with a falsifier) | Type error (no run) |
 
 Numbers: `compare/README.md` in the gdp-wired repo (one Modal run, median of 5, whole command).
 
@@ -21,6 +22,13 @@ Numbers: `compare/README.md` in the gdp-wired repo (one Modal run, median of 5, 
 
 gdp-ts holds every call site to a check; gdp-wired proves the check. Where a codebase demands gdp-ts proofs, mint them
 from a proven `guard` or `gate` ([with gdp-ts](gdp-ts.md)): the policy is proven, and no caller can skip it.
+
+## Pair with coding and Lean agents
+
+- **Inner loop (`gdp-wired-agent-consult` / `proveRule`):** consult gdp-wired first for budgets, caps, quotas, workflows,
+  ledgers, and policies—it verifies or falsifies in milliseconds with zero tokens and produces real counterexample traces.
+- **Escalation at the wall:** only when a claim genuinely crosses the wall below should an agent drop into Lean 4, and
+  always behind a statement-pinned, `pp.fullNames` axiom-audited check (`leanchecker --fresh`).
 
 ## Hand off to Lean or Bend
 
