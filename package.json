@@ -60,6 +60,10 @@
       "types": "./dist/lean-kernel/lean-aggregate/index.d.ts",
       "default": "./dist/lean-kernel/lean-aggregate/index.js"
     },
+    "./lean-handoff": {
+      "types": "./dist/lean-kernel/handoff.d.ts",
+      "default": "./dist/lean-kernel/handoff.js"
+    },
     "./lift": {
       "types": "./dist/lean-kernel/lift.d.ts",
       "default": "./dist/lean-kernel/lift.js"

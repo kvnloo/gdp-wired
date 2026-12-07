@@ -4,6 +4,7 @@
 // building, so it ships in the package (`gdp-wired/lean`); export-kernel.ts is the repo's script around it.
 import {type C, type E, type Law, type Machine, type Recurrence} from '../core/machine.ts'
 import type {AssumptionLedger} from '../core/assumptions.ts'
+import {emitFactObligation, stripHandoffImports, type FactObligationBundle} from './handoff-spec.ts'
 export {primitiveFunctionLean, toLeanIntegerPrimitive, primitiveSpecimenLean} from './integer-primitives.ts'
 export {wordReads, wordDigitLean, wordKeyPartsLean, wordMapOverlayLean} from './word-division-export.ts'
 // Legacy restricted scalar digit-range convenience lane; generic words use WordSReach below.
@@ -1320,6 +1321,7 @@ export function smachineToLean(id: string, given: Machine, laws: Law[], opts: {s
     // the plain law `law` (proven) is `body` with each bound name at its term in `sub`; the bound names given in `free`)
     ghostSubst?: {law: string, body: C, sub: Record<string, E>, boundGhosts?: boolean}[],
     refined?: {impl: Machine, spec: Machine, wit: Record<string, E>, stutter: C, specPre: number}, loop?: {loop: Loop, tamper?: {what: string, loop: Loop}}, noFacts?: boolean,
+    handoff?: FactObligationBundle,
     kind?: KindLean,
     // (core/conformance.ts's twins: a sums machine tampered, with kernel.ts's answer; the cover goals' trees as found; a
     // liveness under strong fairness tampered, with kernel.ts's answer)
@@ -1774,7 +1776,7 @@ theorem ${id}_laws : ∀ ρ M, Kern.WordReach.WordSReach ${id}_word ρ M → ∀
 theorem ${id}_laws : ∀ ρ M, SReach ${id}_machine ρ M → ∀ e ∈ ${id}_proof, e.Holds ρ M :=
   smachine_sound ${id}_machine ${id}_proof ${id}_check`}
 
-${hm ? histBlock() : readable(id, laws, vars, mapNames, {binders: '(ρ : Nat → Nat) (μ : Nat → Nat → Nat)', hyp: words ? `Kern.WordReach.WordSReach ${id}_word ρ μ` : `SReach ${id}_machine ρ μ`, call: `${id}_laws ρ μ h`, lit: c, eLit: e, ghosts: !rf && !gm && gv.length > 0, explicitExistentials: new Set((opts.ghostSubst ?? []).map(g => g.law))})}${sm ? sumsBlock() : ''}${opts.noFacts ? '' : factsProof(id, m, mapNames, vars, opts.simp)}${opts.tamper ? `
+${hm ? histBlock() : readable(id, laws, vars, mapNames, {binders: '(ρ : Nat → Nat) (μ : Nat → Nat → Nat)', hyp: words ? `Kern.WordReach.WordSReach ${id}_word ρ μ` : `SReach ${id}_machine ρ μ`, call: `${id}_laws ρ μ h`, lit: c, eLit: e, ghosts: !rf && !gm && gv.length > 0, explicitExistentials: new Set((opts.ghostSubst ?? []).map(g => g.law))})}${sm ? sumsBlock() : ''}${opts.noFacts ? '' : factsProof(id, m, mapNames, vars, opts.simp, undefined, opts.handoff)}${opts.tamper ? `
 -- TAMPERED: ${opts.tamper.what}. Lean computes the check to false.
 def ${id}_tampered : SMachine := ${lit(opts.tamper.machine)}
 example : checkSMachine ${id}_tampered ${id}_proof = false := by ${checkBy}` : ''}${records.length ? `\n\n${records.join('\n\n')}` : ''}${opts.after ? `\n\n${opts.after(ix, mx, lit, c, e, enc)}` : ''}`
@@ -1942,7 +1944,7 @@ function cycMachineProofBy(m: Machine, laws: Law[], allSteps: StepLaw[], allows:
 
 // A machine (with a history, ghosts, a liveness or as a loop's) from one cyclic proof, or why it can't be.
 export function cycMachineToLean(id: string, given: Machine, laws: Law[], opts: {stepLaws?: StepLaw[], liveness?: Liveness[], simp?: string[], free?: string[],
-    ghosts?: string[], after?: (ix: (name: string) => number) => string, loop?: {loop: Loop}, noFacts?: boolean,
+    ghosts?: string[], after?: (ix: (name: string) => number) => string, loop?: {loop: Loop}, noFacts?: boolean, handoff?: FactObligationBundle,
     refined?: {impl: Machine, spec: Machine, wit: Record<string, E>, stutter: C, specPre: number, step: StepLaw}} = {}): {text: string} | {why: string} {
   if (wordReads([given, laws, opts]).length) return {why: 'word primitives require the concrete SMachine export route'}
   const hm = given.history ? {...given, history: {...given.history, prune: undefined}} : undefined
@@ -2131,7 +2133,7 @@ ${okLemmas}
 ${lawBlocks}
 ${lawsThm}
 ${hm ? histBlock() : readable(id, laws, vars, maps, {binders: '(ρ : Nat → Nat) (μ : Nat → Nat → Nat)', hyp: `SReach ${id}_machine ρ μ`, call: '', lit: c, eLit: e, ghosts: !rf && gv.length > 0, lawDef: j => `${id}_law${j}`,
-  have: j => `have hl : holdsOver ${id}_l${j} μ ${keys2(laws[j]!)} ρ := cyc_machine_holds (${id}_law${j}_holds ρ μ h)`})}${opts.noFacts ? '' : factsProof(id, m, maps, vars, opts.simp)}${records.length ? `\n\n${records.join('\n\n')}` : ''}${opts.after ? `\n\n${opts.after(ix)}` : ''}`}
+  have: j => `have hl : holdsOver ${id}_l${j} μ ${keys2(laws[j]!)} ρ := cyc_machine_holds (${id}_law${j}_holds ρ μ h)`})}${opts.noFacts ? '' : factsProof(id, m, maps, vars, opts.simp, undefined, opts.handoff)}${records.length ? `\n\n${records.join('\n\n')}` : ''}${opts.after ? `\n\n${opts.after(ix)}` : ''}`}
 }
 
 // A fold from its cyclic proof (Bridge.lean's cyc_fold_sound): the fold numbered as foldToLean numbers it, each law's
@@ -2345,7 +2347,7 @@ theorem Recur.unpair_pair (a b : Nat) : Recur.unpair ((a + b) * (a + b) + b) = (
 // With `at`, the facts at one state and maps (a machine's start, its params given as the facts say), each with the
 // theorem `cite` names for it, if any, cited first.
 type FactsAt = {binders: string, rho: string, mu: string, cite?: (fact: Law) => string | undefined}
-function factsProof(id: string, m: Machine, maps: string[], vars: string[], simp: string[] = [], at?: FactsAt): string {
+function factsProof(id: string, m: Machine, maps: string[], vars: string[], simp: string[] = [], at?: FactsAt, handoff?: FactObligationBundle): string {
   const fns = Object.entries(m.fns ?? {}), facts = m.facts ?? []
   if (!facts.length || (!at && !fns.length) || fns.some(([, f]) => !f.lean)) return ''
   const recurs = fns.filter(([, f]) => f.recur)
@@ -2353,20 +2355,28 @@ function factsProof(id: string, m: Machine, maps: string[], vars: string[], simp
   // Each recurrence's key lemma rewrites the function at its key before anything else simplifies the key.
   const keyed = recurs.filter(([, f]) => f.recur!.args.length).map(([, f]) => `${f.lean}_key`)
   const hs = fns.map((_, j) => `h${j}`)
-  // A fact's proof, its keys named: the first `v`, the further ones `w1`, `w2`...: the recurrence theorem it is an
-  // instance of cited first (so that it and the goal simplify alike), then the facts' terms read and omega.
+  const rho = at ? at.rho : 'ρ', mu = at ? at.mu : 'μ', name = at ? 'at' : 'hold'
+  const byFactName = new Map((handoff?.obligations ?? []).map(o => [o.factName, o]))
+  // A fact's proof, its keys named: the first `v`, the further ones `w1`, `w2`...: a statement-pinned handoff
+  // theorem when supplied, else the recurrence theorem cited first, then the facts' terms read and omega.
   const tactic = (fact: Law): string => {
     const keys = fact.forall ? [fact.forall, ...(fact.keys ?? [])] : [], arg = keys.map((_, i) => (i === 0 ? 'v' : `w${i}`))
+    const intro = keys.length > 1 ? `simp only [holdsOver]; intro ${arg.slice(1).join(' ')}; ` : ''
+    const discharged = byFactName.get(fact.name)
+    if (discharged) {
+      const paramArgs = discharged.params.map(p => `(${rho} ${vars.indexOf(p)})`)
+      const allArgs = [...paramArgs, ...arg].join(' ')
+      const citeH = allArgs ? `${discharged.theoremName} ${allArgs}` : discharged.theoremName
+      return `${intro}simp only [MLaw.Holds]; ${fact.forall ? 'intro v; ' : ''}exact (evalC_iff _ _ _).mpr (by simpa [${['holdsC', 'evalE', 'evalC_iff', 'upd', ...hs].join(', ')}] using ${citeH})`
+    }
     const owner = recurs.find(([n]) => fact.name.startsWith(`${n}: `)), what = owner ? fact.name.slice(owner[0].length + 2) : ''
     const r = owner?.[1].recur, lean = owner?.[1].lean
     const cite = at?.cite?.(fact) ?? (!r || !keys.length ? undefined : r.lemmas.some(l => l.name === what) ? `${lean}_lemmas ${[...arg.slice(1), arg[0]!].join(' ')}`
       : r.between.some(l => l.name === what) ? `${lean}_between ${[...arg.slice(2), arg[0]!, arg[1]!].join(' ')}` : undefined)
-    const intro = keys.length > 1 ? `simp only [holdsOver]; intro ${arg.slice(1).join(' ')}; ` : ''
     return `${intro}simp only [MLaw.Holds]; (try intro v); ${cite ? `have hc := ${cite}; ` : ''}simp only [${['evalC', 'evalE', 'upd', ...hs].join(', ')}]${keyed.length ? `; (try simp only [${keyed.join(', ')}])` : ''}; (try simp [${[...hs, ...simp].join(', ')}]${cite ? ' at hc ⊢' : ''}); all_goals ${cite ? 'first | omega | (simpa using hc)' : 'omega'}`
   }
   const one = facts.filter(f => !f.keys?.length), several = facts.filter(f => f.keys?.length)
   const binders = at ? at.binders : `(ρ : Nat → Nat) (μ : Nat → Nat → Nat) ${fns.map(([n, f], j) => `(h${j} : μ ${maps.indexOf(n)} = ${f.lean})`).join(' ')}`
-  const rho = at ? at.rho : 'ρ', mu = at ? at.mu : 'μ', name = at ? 'at' : 'hold'
   // At one state and maps, each function's equation is the maps' own definition.
   const given = at ? fns.map(([n, f], j) => `have h${j} : ${mu} ${maps.indexOf(n)} = (${f.lean}) := rfl\n  `).join('') : ''
   const cases = (fs: Law[], h: string) => `rcases ${h} with ${fs.map(() => 'rfl').join(' | ')}\n${fs.map(f => `  · ${tactic(f)}`).join('\n')}`
@@ -2404,7 +2414,7 @@ export type LeanItem =
   // facts of them (the definitions' equations, say).
   // `ghosts`: the machine's ghost variables (compose.ts's ghost), so the export proves its ghost-free laws of the machine
   // without them; `lean.after`: Lean written after the item (a corollary of its theorems, say).
-  | {id: string, machine: Machine, laws: Law[], stepLaws?: StepLaw[], liveness?: Liveness[], ghosts?: string[], lean?: {defs?: string, simp?: string[], after?: (ix: (name: string) => number) => string}}
+  | {id: string, machine: Machine, laws: Law[], stepLaws?: StepLaw[], liveness?: Liveness[], ghosts?: string[], lean?: {defs?: string, simp?: string[], factsProof?: string, after?: (ix: (name: string) => number) => string}}
   // A refinement (compose.ts's), exported with what it means: its relation and the spec's precondition proven of the
   // composite, the spec allowing every request it is sent, and Refine.lean's `refines`.
   | {id: string, refinement: {impl: Machine, spec: Machine, relation: Law[], witness: Record<string, E>, stutter?: C}}
@@ -2537,16 +2547,20 @@ function toLeanWith(items: LeanItem[], opts: {title?: string}): string {
       // One twin: every machine goes to Lean as a machine with sets (one with none, if it has none): its laws, step laws,
       // liveness and ghosts in one export; a machine with a history as its plain machine, and its laws over histories.
       // With cyclic certificates, from one cyclic proof where the cyclic route covers it.
+      const handoff = item.lean?.factsProof ? emitFactObligation(id, m, {defs: item.lean.defs}) : undefined
       const mopts = {stepLaws: item.stepLaws, ...(item.liveness?.length ? {liveness: item.liveness} : {}),
-        ...(item.ghosts?.length ? {ghosts: item.ghosts} : {}), ...(item.lean?.simp ? {simp: item.lean.simp} : {}), ...(item.lean?.after ? {after: item.lean.after} : {})}
-      const defs = `${recurDefs(m)}${item.lean?.defs ? `${item.lean.defs}\n` : ''}`
+        ...(item.ghosts?.length ? {ghosts: item.ghosts} : {}), ...(item.lean?.simp ? {simp: item.lean.simp} : {}), ...(handoff ? {handoff} : {}), ...(item.lean?.after ? {after: item.lean.after} : {})}
+      const handoffBlock = handoff && item.lean?.factsProof ? `${handoff.specPrelude}\n\n${stripHandoffImports(item.lean.factsProof)}\n` : ''
+      const defs = `${recurDefs(m)}${item.lean?.defs ? `${item.lean.defs}\n` : ''}${handoffBlock}`
       // (a machine with sums has no cyclic twin: the usual trees, Sums.lean)
       // (nor a liveness under strong fairness: Live.lean's sleads_sf_soundA reads the usual step laws)
       const sums = !!(m.sums && Object.keys(m.sums).length), sf = (item.liveness ?? []).some(strongly), big = machineNeedsBig(m, item.laws, item.stepLaws ?? [])
       const cyc = certsOn && !sums && !sf && !big && !wordReads([m, item.laws, item.stepLaws, item.liveness]).length ? cycMachineToLean(id, m, item.laws, mopts) : undefined
       if (cyc && 'text' in cyc) certReport.cyclic.push(item.id); else if (cyc) certReport.usual.push({id: item.id, why: cyc.why})
       parts.push(`-- ${item.id}\n${defs}${cyc && 'text' in cyc ? cyc.text : smachineToLean(id, m, item.laws, mopts)}`)
-      theorems.push(`${id}_laws`, ...item.laws.flatMap((l, j) => (l.ex ? [`${id}.some${j}`] : [])), ...(m.history ? [`${id}_hlaws`] : []), ...(sums ? [`${id}_exact`, `${id}_own`] : []), ...(item.stepLaws ?? []).map((_, j) => `${id}_step${j}_holds`), ...(item.liveness ?? []).map((_, j) => `${id}_live${j}_holds`))
+      const allFacts = m.facts ?? []
+      const handoffTheorems = handoff ? [...(allFacts.some(f => !f.keys?.length) ? [`${id}_facts_hold`] : []), ...(allFacts.some(f => f.keys?.length) ? [`${id}_pfacts_hold`] : [])] : []
+      theorems.push(`${id}_laws`, ...handoffTheorems, ...item.laws.flatMap((l, j) => (l.ex ? [`${id}.some${j}`] : [])), ...(m.history ? [`${id}_hlaws`] : []), ...(sums ? [`${id}_exact`, `${id}_own`] : []), ...(item.stepLaws ?? []).map((_, j) => `${id}_step${j}_holds`), ...(item.liveness ?? []).map((_, j) => `${id}_live${j}_holds`))
       if (item.lean?.after) theorems.push(...[...item.lean.after(() => 0).matchAll(/^theorem (\S+)/gm)].map(x2 => x2[1]!))
     } else if ('refinement' in item) {
       const {impl, spec, relation, witness} = item.refinement
@@ -2623,6 +2637,7 @@ ${theorems.map(t => `#print axioms ${t}`).join('\n')}
 // Rules over the rationals (core/rationals.ts), each through Rationals.lean's Q.machine_sound: lean-kernel/qlean.ts.
 export {rationalsToLean} from './qlean.ts'
 export {machineAssumptions, ruleOutAssumptions, type AssumptionLedger, type AssumptionLedgerSchema, type LeanAssumptionSummary, type MachineAssumptionsOptions, type RuleOutAssumptionInput, type TranslationBoundary, type UnprovedFnAssumption} from '../core/assumptions.ts'
+export {HANDOFF_LEAN_VERSION, HANDOFF_SCHEMA, auditHandoffAxioms, emitFactObligation, stripHandoffImports, type FactHandoffOptions, type FactObligationBundle, type FactObligationItem} from './handoff-spec.ts'
 
 // A Lake project that builds the twin and the file: `lake build` in its folder checks every proof.
 export function leanProject(file: string, opts: {name?: string, currentFamily?: boolean, assumptions?: AssumptionLedger} = {}): Record<string, string> {
