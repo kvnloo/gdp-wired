@@ -1,0 +1,53 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "prove",
+    "arguments": {
+      "subject": {
+        "unit": "day_caps",
+        "rule": {
+          "name": "per-day quota",
+          "params": ["cap"],
+          "inputs": ["day", "cost"],
+          "state": {},
+          "maps": {"used": 0},
+          "step": {
+            "state": {},
+            "maps": {
+              "used": {
+                "key": {"op": "var", "name": "day"},
+                "value": {
+                  "op": "if",
+                  "c": {
+                    "op": "<=",
+                    "a": {"op": "add", "a": {"op": "get", "map": "used", "key": {"op": "var", "name": "day"}}, "b": {"op": "var", "name": "cost"}},
+                    "b": {"op": "var", "name": "cap"}
+                  },
+                  "then": {"op": "add", "a": {"op": "get", "map": "used", "key": {"op": "var", "name": "day"}}, "b": {"op": "var", "name": "cost"}},
+                  "else": {"op": "get", "map": "used", "key": {"op": "var", "name": "day"}}
+                }
+              }
+            }
+          }
+        }
+      },
+      "laws": [
+        {
+          "name": "no day passes cap",
+          "forall": "d",
+          "holds": {"op": "<=", "a": {"op": "get", "map": "used", "key": {"op": "var", "name": "d"}}, "b": {"op": "var", "name": "cap"}}
+        }
+      ],
+      "stepLaws": [
+        {
+          "name": "daily usage never shrinks",
+          "forall": "d",
+          "then": {"op": "<=", "a": {"op": "get", "map": "used", "key": {"op": "var", "name": "d"}}, "b": {"op": "get", "map": "used'", "key": {"op": "var", "name": "d"}}}
+        }
+      ],
+      "budget": {"work": 500000, "apiCalls": 24, "depth": 3, "bound": 2, "candidates": 64}
+    }
+  }
+}

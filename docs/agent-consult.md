@@ -1,11 +1,11 @@
 # Agent consultation: MCP and library
 
-The supported adapter asks the **existing** gdp-wired engines whether a scalar-natural
-model law has a checked proof, a reachable counterexample, or a missing inductive
-invariant. It adds no inference/proof algorithm. This is a package integration, not
-a new proof capability or a native/source-conformance certification. The counted
-work profile is still provisional research machinery. Do not use `ok: true` alone
-as a proof: require each relevant `proven === true && checked === true`.
+The supported adapter asks the **existing** gdp-wired engines whether a natural or
+1-key map model law (and optional 1-step `stepLaws`) has a checked proof, a reachable
+counterexample, or a missing inductive invariant. It adds no inference/proof algorithm.
+This is a package integration, not a new proof capability or a native/source-conformance
+certification. The counted work profile is still provisional research machinery. Do not
+use `ok: true` alone as a proof: require each relevant `proven === true && checked === true`.
 
 ## Start and configure
 
@@ -75,13 +75,21 @@ With no configured roots, `check` refuses and the original data-only default rem
    `nativeLabel` is null. Unknown/evicted revisions return `missing-evidence`.
 
 A `subject` is `{unit,rule}`. Rule data includes `name`, `params`, `inputs`,
-initial `state`, `step.state`, optional `pre` and `assume`; laws are `{name,holds}`.
+initial `state` (0..6 scalars) and optional `maps` (0..4 1-key maps, at least one
+state field or map total), `step` (`state` and/or `maps` point `{key,value}` or
+broadcast `{each,value}` updates), optional `pre` and `assume`; `laws` are
+`{name,forall?,holds}`; optional 1-step `stepLaws` (on `prove`, `suggest`, and
+`check_change`) are `{name,forall?,when?,then}` where `then` may read primed state
+variables (`x'`) and primed maps (`M'`).
 Terms: `var`, `const`, `add`, **truncated natural `sub`**, `min`, `max`, constant
-`mul`, `if`. Conditions: `<`, `<=`, `=`, `and`, `or`, `not`. Signed values, maps,
-functions, quantification, callbacks, source, modules, paths and URLs are refused by
-the five data-only tools, not approximated. `check` alone accepts a local file path. Outputs include `assumptions`: exact initial/pre/request data
-and laws bound into the revision. Retain those alongside proofs and suggestions.
-A model proof does not assert the shipping program matches that model.
+`mul`, `get` (1-key map read), `if`. Conditions: `<`, `<=`, `=`, `and`, `or`, `not`.
+Signed values, custom functions, nested quantifiers, callbacks, source, modules, paths
+and URLs are refused by the five data-only tools, not approximated. `check` alone accepts
+a local file path. Outputs include `assumptions` (including a machine-readable
+`gdp-wired/assumptions/v1` `ledger` per subject) and, when a proof does not close, a
+structured `escalation` hint (`why_not`, `suggest`, `lean-aggregate`, or `lean-handoff`).
+Retain assumptions alongside proofs and suggestions. A model proof does not assert the
+shipping program matches that model.
 
 ## Library
 
@@ -123,8 +131,9 @@ are counted work and admitted engine calls, with existing sticky refusal and
 limits, API admissions and provisional profile identity. Bounded search also
 honors existing explicit scalar upper bounds up to15.
 
-Structural limits: 1..6 scalar state fields, at most3 parameters and3 inputs,
-1..8 laws, expression depth16/nodes256, condition fan-out16, safe-natural literals.
+Structural limits: 0..6 scalar state fields and 0..4 maps (at least 1 total), at most 3
+parameters and 3 inputs, 1..8 laws (and optional 1..8 1-step `stepLaws`), expression
+depth 16 / nodes 256, condition fan-out 16, safe-natural literals.
 Requests/worker input are capped at128KiB; worker output at256KiB; the MCP text
 copy adds framing overhead. Nonfinite output is refused, bigint diagnostics use
 `{type:"bigint",decimal:"..."}` rather than lossy numbers. Every typed refusal has

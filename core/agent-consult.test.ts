@@ -128,3 +128,73 @@ test.skipIf(!built)('built Node stdio command uses installed JS worker, no Bun o
     await new Promise<void>(resolve=>{if(child.exitCode!==null||child.signalCode!==null)resolve();else child.once('close',()=>resolve())})
   }
 },30_000)
+
+test('1-key maps, forall invariants, 1-step stepLaws, assumption ledger, and escalation hints',async()=>{
+  const session=createConsultation()
+  const dayCap=(broken=false)=>({
+    unit:'day_caps',
+    rule:{
+      name:'per-day quota',
+      params:['cap'],
+      inputs:['day','cost'],
+      state:{},
+      maps:{used:0},
+      step:{
+        state:{},
+        maps:{
+          used:{
+            key:{op:'var' as const,name:'day'},
+            value:broken
+              ?{op:'add' as const,a:{op:'get' as const,map:'used',key:{op:'var' as const,name:'day'}},b:{op:'var' as const,name:'cost'}}
+              :{op:'if' as const,c:{op:'<=' as const,a:{op:'add' as const,a:{op:'get' as const,map:'used',key:{op:'var' as const,name:'day'}},b:{op:'var' as const,name:'cost'}},b:{op:'var' as const,name:'cap'}},then:{op:'add' as const,a:{op:'get' as const,map:'used',key:{op:'var' as const,name:'day'}},b:{op:'var' as const,name:'cost'}},else:{op:'get' as const,map:'used',key:{op:'var' as const,name:'day'}}},
+          },
+        },
+      },
+    },
+  })
+  const mapLaws=[{
+    name:'no day passes cap',
+    forall:'d',
+    holds:{op:'<=' as const,a:{op:'get' as const,map:'used',key:{op:'var' as const,name:'d'}},b:{op:'var' as const,name:'cap'}},
+  }]
+  const mapStepLaws=[{
+    name:'daily usage never shrinks',
+    forall:'d',
+    then:{op:'<=' as const,a:{op:'get' as const,map:'used',key:{op:'var' as const,name:'d'}},b:{op:'get' as const,map:"used'",key:{op:'var' as const,name:'d'}}},
+  }]
+  try{
+    const proved=await session.call('prove',{subject:dayCap(false),laws:mapLaws,stepLaws:mapStepLaws,budget:limits}) as Record<string,unknown>
+    expect(proved.ok).toBe(true)
+    expect(proved.label).toBe('proven')
+    const res=proved.result as {verdicts:{proven:boolean,checked:boolean}[],stepLawVerdicts:{proven:boolean,checked:boolean}[]}
+    expect(res.verdicts.every(v=>v.proven&&v.checked)).toBe(true)
+    expect(res.stepLawVerdicts.every(v=>v.proven&&v.checked)).toBe(true)
+    const assumptions=proved.assumptions as {subjects:{ledger:{schema:string,noHiddenHypotheses:boolean}}[]}
+    expect(assumptions.subjects[0]!.ledger.schema).toBe('gdp-wired/assumptions/v1')
+    expect(assumptions.subjects[0]!.ledger.noHiddenHypotheses).toBe(true)
+
+    // Unproved broken map rule produces a structured escalation hint and a real serialized map trace via why_not.
+    const failed=await session.call('prove',{subject:dayCap(true),laws:mapLaws,budget:limits}) as Record<string,unknown>
+    expect(failed.ok).toBe(true)
+    expect(failed.label).toBe('not adequate')
+    const failRes=failed.result as {escalation:{next:string}}
+    expect(failRes.escalation.next).toBe('why_not')
+
+    const why=await session.call('why_not',{subject:dayCap(true),laws:mapLaws,budget:limits}) as Record<string,unknown>
+    expect(why.ok).toBe(true)
+    const cex=(why.result as {cases:{counterexample:{steps:{after:{$maps:{used:{entries:Record<string,number>}}}}[]}|null}[]}).cases[0]!.counterexample
+    expect(cex).not.toBeNull()
+    expect(cex!.steps.length).toBeGreaterThan(0)
+    expect(Object.keys(cex!.steps.at(-1)!.after.$maps.used.entries).length).toBeGreaterThan(0)
+
+    // check_change detects newly broken map law and preserves explicit map correspondence.
+    const changed=await session.call('check_change',{before:dayCap(false),after:dayCap(true),laws:mapLaws,stepLaws:mapStepLaws,budget:limits}) as Record<string,unknown>
+    expect(changed.ok).toBe(true)
+    expect((changed.result as {newlyBroken:unknown[]}).newlyBroken.length).toBe(1)
+
+    // Unbound map name is refused cleanly.
+    const badMap=await session.call('prove',{subject:dayCap(false),laws:[{name:'bad',forall:'d',holds:{op:'<=',a:{op:'get',map:'ghost',key:{op:'var',name:'d'}},b:{op:'var',name:'cap'}}}],budget:limits}) as Record<string,unknown>
+    expect(badMap.ok).toBe(false)
+    expect((badMap.refusal as {code:string}).code).toBe('unbound-map')
+  }finally{await session.close()}
+},60_000)
