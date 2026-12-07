@@ -802,7 +802,7 @@
 "cpu": 4.0,
 "memory": 8192,
 "timeout": 1800,
-"cmd": "R=$PWD; bun scripts/gen-lean-library.ts --check && SHARD=0/4 bun lean-kernel/package-check.ts /tmp/leanpkg && cd /tmp/leanpkg && lake build 2>&1 | tee lake.out | grep -v 'depends on axioms: \\[propext, Classical.choice, Quot.sound\\]' | tail -25; s=${PIPESTATUS[0]}; bun $R/scripts/lean-gate/gate.ts lake.out $(find . -name '*.lean' -not -path './.lake/*') || s=1; echo lake-exit $s; exit $s"
+"cmd": "R=$PWD; bun scripts/gen-lean-library.ts --check && SHARD=0/4 bun lean-kernel/package-check.ts /tmp/leanpkg && cd /tmp/leanpkg && lake build 2>&1 | tee lake.out | grep -v 'depends on axioms: \\[propext, Classical.choice, Quot.sound\\]' | tail -25; s=${PIPESTATUS[0]}; bun $R/scripts/lean-gate/gate.ts lake.out $(find . -name '*.lean' -not -path './.lake/*') || s=1; [ $s -eq 0 ] && lake env leanchecker --fresh Proofs || s=1; echo lake-exit $s; exit $s"
 },
 {
 "name": "lean-package-1",

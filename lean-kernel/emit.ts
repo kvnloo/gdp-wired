@@ -3,6 +3,7 @@
 // emitter is untrusted: it names columns, orders rows and claims cell equalities; Lean checks every claim. Pure string
 // building, so it ships in the package (`gdp-wired/lean`); export-kernel.ts is the repo's script around it.
 import {type C, type E, type Law, type Machine, type Recurrence} from '../core/machine.ts'
+import type {AssumptionLedger} from '../core/assumptions.ts'
 export {primitiveFunctionLean, toLeanIntegerPrimitive, primitiveSpecimenLean} from './integer-primitives.ts'
 export {wordReads, wordDigitLean, wordKeyPartsLean, wordMapOverlayLean} from './word-division-export.ts'
 // Legacy restricted scalar digit-range convenience lane; generic words use WordSReach below.
@@ -2621,9 +2622,10 @@ ${theorems.map(t => `#print axioms ${t}`).join('\n')}
 
 // Rules over the rationals (core/rationals.ts), each through Rationals.lean's Q.machine_sound: lean-kernel/qlean.ts.
 export {rationalsToLean} from './qlean.ts'
+export {machineAssumptions, ruleOutAssumptions, type AssumptionLedger, type AssumptionLedgerSchema, type LeanAssumptionSummary, type MachineAssumptionsOptions, type RuleOutAssumptionInput, type TranslationBoundary, type UnprovedFnAssumption} from '../core/assumptions.ts'
 
 // A Lake project that builds the twin and the file: `lake build` in its folder checks every proof.
-export function leanProject(file: string, opts: {name?: string, currentFamily?: boolean} = {}): Record<string, string> {
+export function leanProject(file: string, opts: {name?: string, currentFamily?: boolean, assumptions?: AssumptionLedger} = {}): Record<string, string> {
   const name = opts.name ?? 'Proofs'
   // Only generated cut-family declarations need the new family library. Merely
   // mentioning CEntryF in a comment or identifier must not change a cut-free project.
@@ -2637,6 +2639,7 @@ export function leanProject(file: string, opts: {name?: string, currentFamily?: 
   return {
     ...library,
     [`${name}.lean`]: (file.includes('RowAlpha.') ? 'import RowAlpha\n' : '') + (file.includes('forall_some_of_ghostsubst_bound') ? 'import BoundGhost\n' : '') + file,
+    ...(opts.assumptions ? {'assumptions.json': `${JSON.stringify(opts.assumptions, null, 2)}\n`} : {}),
     'lean-toolchain': 'leanprover/lean4:v4.34.0\n',
     'lakefile.lean': `import Lake
 open Lake DSL

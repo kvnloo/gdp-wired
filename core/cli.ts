@@ -22,6 +22,7 @@ import {type SearchTerminationFields, terminationWhy} from './search-termination
 import {validateWatchdog} from './search-watchdog.ts'
 import {sourceDiagnostic} from './source-diagnostic.ts'
 import type {Law} from './machine.ts'
+import {ruleOutAssumptions, type AssumptionLedger} from './assumptions.ts'
 import {type Built, type Calendar, type Cite, LawError, type LawOpts, type LawText, buildLaw, buildLeadsTo, buildTwoRuns, citesIn, isLeadsTo, isTwoRuns, lawsIn, namesWithClock} from './laws.ts'
 import {type TwoRunLaw, certify, proveTwoRuns as rawTwoRuns} from './relational.ts'
 type SyncControl = {invoke: <T>(f: () => T) => T, candidates: number}
@@ -244,7 +245,7 @@ const whyOf = (v: Verdict, semantic: string): string =>
 
 type SupportAttempt = SearchTerminationFields & Pick<Partial<Verdict>, 'proven' | 'checked' | 'why' | 'translation' | 'kernelProven'> & {name: string, failure?: {name: string, message: string}}
 export type RuleOut = {supportAttempts?: SupportAttempt[], file: string, lang: string, entry?: string, ctor?: string, ok: boolean, refusals: {where: string, what: string}[], notes: string[], names: Name[], checked?: string, env?: string[],
-  laws: LawOut[], proposed: LawOut[], brokenProposed?: number, source?: string,
+  laws: LawOut[], proposed: LawOut[], brokenProposed?: number, source?: string, assumptions?: AssumptionLedger,
   security?: (LawOut & Pick<SecurityCandidate, 'securityKind' | 'review'>)[], safety?: SafetyReport}
 
 type SafetyReport = {why: string} | CSafetyResult
@@ -880,6 +881,7 @@ function* checkPipeline(t: Target, o: Opts): Pipeline<RuleOut[]> {
         : sys ? proveInEnv(x, l, o.ms, proven as Law[], {...ctx, sys, entry: name}) : prove(x, l, o.ms, proven, {...ctx, entry: name, ...(from ? {from, inductive, together: stated.filter(m => twice(m).length === 1 && kindOf(m) === 'law' && inductive!.has(m.name))} : siblings ? {siblings} : {})})
     }
     r.laws = outsOf
+    r.assumptions = ruleOutAssumptions(r, {machine: x.rule.machine, ...(from ? {from} : {})})
     if (o.security) {
       // Deliberately separate from accepted policy and from heuristic proposals that hide broken guesses.
       // Do not pass previously proven candidates as hypotheses; use the same environment/replay as stated laws.

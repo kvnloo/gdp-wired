@@ -77,6 +77,8 @@ if (selected === 'admission') {
   assert(!('checked' in result) && !('proven' in result))
   assert.equal(result.receipt.inputSha256, expected)
   assert.equal(result.receipt.sourceSha256, sha(result.receipt.source))
+  assert.equal(result.receipt.leanchecker, true)
+  assert.match(result.receipt.oleanSha256, /^[a-f0-9]{64}$/)
   assert.equal(result.receipt.theorem, 'aggregate_claim')
   console.log(JSON.stringify(result))
 }

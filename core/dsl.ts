@@ -4904,3 +4904,5 @@ export {Chart, chart, type StateNode, type Transition} from './chart.ts'
 export {minimizeRun, minimizeRunDetailed, type MinimizeOptions, type Minimized, type RunRequest, type RunTrace} from './minimize.ts'
 // Emit standalone zero-dependency TypeScript source from proven rules, functions, rational rules, statecharts, folds and loops.
 export {emitRule, emitFun, emitRatRule, emitChart, emitFold, emitLoop, machineDigest, qMachineDigest, GDP_WIRED_VERSION, type EmitResult, type EmitLawReport, type EmitRuleOptions, type EmitFunOptions, type EmitRatOptions, type EmitChartOptions, type EmitFoldOptions, type EmitLoopOptions, type EmitBundle} from './emit.ts'
+// Machine-readable assumption ledger: every trust premise behind a verdict, CLI check, or Lean export.
+export {machineAssumptions, ruleOutAssumptions, type AssumptionLedger, type AssumptionLedgerSchema, type LeanAssumptionSummary, type MachineAssumptionsOptions, type RuleOutAssumptionInput, type TranslationBoundary, type UnprovedFnAssumption} from './assumptions.ts'
