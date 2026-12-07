@@ -83,6 +83,7 @@ test('auditHandoffAxioms enforces exact theorem coverage and pp.fullNames standa
     `'verified_a' depends on axioms: [Evil.propext]\n'verified_b' does not depend on any axioms`,
     `'verified_a' depends on axioms: [Lean.ofReduceBool]\n'verified_b' does not depend on any axioms`,
     `Verifier.lean:1:0: warning: declaration uses 'sorry'\n${ok}`,
+    `Verifier.lean:1:0: warning: declaration uses \`sorry\`\n${ok}`,
     `${ok}\n'extra' does not depend on any axioms`,
   ]) {
     expect(() => auditHandoffAxioms(bad, req)).toThrow()

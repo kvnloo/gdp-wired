@@ -378,7 +378,7 @@ export function stripHandoffImports(proofSource: string): string {
  *  or any axiom outside `propext`, `Classical.choice`, `Quot.sound`. */
 export function auditHandoffAxioms(log: string, requiredTheorems: readonly string[]): Readonly<Record<string, readonly string[]>> {
   if (!requiredTheorems.length) throw new Error('Expected at least one required handoff theorem.')
-  if (/\b(?:error|warning):[^\r\n]*(?:sorry|admit)|\berror:/i.test(log)) {
+  if (/\b(?:error|warning):[^\r\n]*(?:sorry|admit)|declaration uses ['`]?sorry['`]?|\berror:/i.test(log)) {
     throw new Error('Lean reported an error or sorry/admit warning during handoff verification.')
   }
   const rows = answers(log)

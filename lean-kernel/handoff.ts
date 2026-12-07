@@ -131,7 +131,7 @@ export async function verifyFactProof(
         maxBuffer: 4 * 1024 * 1024,
       }, (error, stdout, stderr) => {
         const log = `${stdout}\n${stderr}`.trim()
-        if (error || /\berror:|declaration uses 'sorry'/i.test(log)) {
+        if (error || /\berror:|declaration uses ['`]?sorry['`]?/i.test(log)) {
           reject(new Error(`${basename(bin)} ${args.join(' ')} refused: ${log.slice(0, 2400) || error?.message}.`))
         } else {
           resolve(log)
